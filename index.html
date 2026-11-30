@@ -807,16 +807,26 @@ pg.addEventListener('click',async ev=>{
     flow({ps,gw:c.closest('.gw'),card:c,fadeIn:()=>[nr],apply:()=>{sl.insertAdjacentHTML('beforeend',rowHTML(e.sets[k]));nr=sl.lastElementChild;if(kbNow>50)setPad(ps)},
       scroll:()=>btAdd(ps,c,ob)});
     commit(e);upd(c,e);save();
-    const act=document.activeElement;
+    const act=document.activeElement,pls=e.ls,pT={...T};
     /* 키보드가 떠 있든 아니든 세트를 추가하면 휴식 타이머를 0부터 다시 */
     restGo();
+    /* 추가도 3초 동안 + 왼쪽 버튼으로 되돌릴 수 있게(줄·강조·타이머를 추가 전으로) */
+    unPush(c,{t:'add',k,pls,pT,nT:{...T}});
     if(act&&act.matches&&act.matches('w-in')&&sl.contains(act)){
       const t=nr.querySelector('w-in[data-f="'+act.dataset.f+'"]');
       if(DUR)glide(t,DUR+80);else{t.focus({preventScroll:true});caretEnd(t)}
     }else if(nr)setCur(nr); /* 키보드가 내려가 있으면 키보드 없이 강조(파란 번호·칸)만 새 세트로 */
   }else if(a==='un'){
     const st=c._un;if(!st||!st.length)return;
-    const u=st.pop(),k=Math.min(u.k,e.sets.length);
+    const u=st.pop();
+    if(u.t==='add'){
+      /* 방금 추가한 줄을 지우고(삭제와 같은 움직임), 강조는 추가 전 줄로, 타이머는 그 뒤로 건드리지 않았으면 추가 전 상태로 */
+      const row=rowsOf(c)[u.k];if(row)delSet(c,e,row,0);
+      if(u.pls>=0&&u.pls<e.sets.length){const r=rowsOf(c)[u.pls];if(r&&!typing())setCur(r)}
+      if(T.st===u.nT.st&&T.acc===u.nT.acc){T={...u.pT};tsave();tshow()}
+      unShow(c);return;
+    }
+    const k=Math.min(u.k,e.sets.length);
     e.sets.splice(k,0,u.s);
     if(u.ls)e.ls=k;else if(e.ls>=k)e.ls++;
     const sl=c.querySelector('.sl'),ps=c.closest('.ps'),ob=btBottom(c);let nr;
@@ -829,10 +839,16 @@ pg.addEventListener('click',async ev=>{
     commit(e);upd(c,e);save();
     unShow(c);
   }else if(a==='ds'){
-    const row=b.closest('.r'),rs=rowsOf(c),dk=rs.indexOf(row),ps=c.closest('.ps');
+    delSet(c,e,b.closest('.r'),1);
+  }
+});
+/* 세트 한 줄 지우기(삭제 버튼, 그리고 '추가'를 되돌릴 때). push면 되돌리기 목록에 넣는다 */
+function delSet(c,e,row,push){
+  {
+    const rs=rowsOf(c),dk=rs.indexOf(row),ps=c.closest('.ps');if(dk<0)return;
     const act=document.activeElement,mine=act&&row.contains(act);
     const nx=mine?(rs[dk+1]||rs[dk-1]):null,nt=nx&&nx.querySelector('w-in[data-f="'+act.dataset.f+'"]');
-    unPush(c,{k:dk,s:e.sets[dk],ls:e.ls===dk});
+    if(push)unPush(c,{k:dk,s:e.sets[dk],ls:e.ls===dk});
     if(e.ls===dk)e.ls=-1;else if(e.ls>dk)e.ls--;
     e.sets.splice(dk,1);
     /* 지워지는 줄은 원래 번호 그대로 흐려지고, + 버튼이 아래 기준선에 있으면 그 자리에 둔 채 위쪽 줄들이 내려와 메운다 */
@@ -847,7 +863,7 @@ pg.addEventListener('click',async ev=>{
     }
     commit(e);upd(c,e);save();
   }
-});
+}
 pg.addEventListener('input',ev=>{
   act(ev.target.closest&&ev.target.closest('.pn'));
   const ad=ev.target.closest('.ad');
@@ -1293,7 +1309,7 @@ addEventListener('pageshow',wake);
   },1500)};
   keep();addEventListener('resize',keep);document.addEventListener('visibilitychange',()=>{if(!document.hidden)keep()});
 })();
-const BUILD='20261130a';
+const BUILD='20261130b';
 async function chk(){
   try{
     if(!window.fetch||location.protocol.indexOf('http')!==0)return;
