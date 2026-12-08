@@ -913,7 +913,8 @@ pg.addEventListener('touchstart',e=>{
   const wi=hf?hf.querySelector('w-in'):t.closest&&(t.closest('w-in')||(t.closest('.m label')&&t.closest('.m label').querySelector('w-in')));
   if(wi&&wi.closest('.ps')){
     /* 키보드가 실제로 떠 있고 이미 커서가 있는 무게·횟수 칸 → 한 번 더 탭 = 지우기 */
-    if(document.activeElement===wi&&kbNow>=50){if(wi.matches('.f w-in'))tp={...xy,t:wi,same:1}}
+    /* (앱을 내렸다 오면 커서를 빼 두므로, 커서가 그대로 있으면 키보드가 떠 있는 것으로 본다) */
+    if(document.activeElement===wi&&(kbNow>=50||root.classList.contains('kbo'))){if(wi.matches('.f w-in'))tp={...xy,t:wi,same:1}}
     else{hoTok++;tp={...xy,t:wi}}
     return;
   }
@@ -1309,7 +1310,7 @@ addEventListener('pageshow',wake);
   },1500)};
   keep();addEventListener('resize',keep);document.addEventListener('visibilitychange',()=>{if(!document.hidden)keep()});
 })();
-const BUILD='20261130b';
+const BUILD='20261208a';
 async function chk(){
   try{
     if(!window.fetch||location.protocol.indexOf('http')!==0)return;
@@ -1532,7 +1533,8 @@ const unpin=()=>{if(document.hidden)return;const a=document.activeElement;if(a&&
 addEventListener('visibilitychange',()=>setTimeout(unpin,0));addEventListener('pageshow',unpin);
 /* 키보드: 타이머는 하단에 고정, 입력칸은 가려지지 않게 */
 const vv=window.visualViewport;
-let kbNow=0,sT=0,kbMax=0,kbH={},kbWant='text';
+let kbNow=0,sT=0,kbMax=0,kbH={},kbWant='text',FH=innerHeight;
+addEventListener('orientationchange',()=>{FH=0});
 try{kbMax=+localStorage.getItem('wkb')||0;kbH=JSON.parse(localStorage.getItem('wkb2'))||{}}catch(e){}
 const kbType=el=>el&&el.getAttribute&&el.getAttribute('inputmode')||'text';
 const est=()=>kbNow>50?kbNow:(kbH[kbWant]||kbMax||345);
@@ -1592,8 +1594,8 @@ function twState(m,py){
   return out;
 }
 function twPaint(m,py){for(const [e,t,o] of twState(m,py)){e.style.transform=t;if(o!==undefined)e.style.opacity=o}}
-/* 스프링 궤적을 미리 계산(60Hz 표본) */
-const SR=60;
+/* 스프링 궤적을 미리 계산(120Hz 표본: ProMotion 화면의 한 프레임마다 정확한 위치) */
+const SR=120;
 function twSim(m0,v0,py0,pv0,to,pt,K){
   const W2=K.w*K.w,D=2*K.z*K.w,h=1/(SR*8),out=[{m:m0,v:v0,py:py0,pv:pv0}];
   let m=m0,v=v0,py=py0,pv=pv0,t=0;
@@ -1649,7 +1651,14 @@ function kpill(){
   if(on){
     const pt=kpPy();
     if(!kpOn){kpOn=true;if(!M.run&&M.m===0)M.py=pt;M.pt=pt;twGo(true)}
-    else if(Math.abs(pt-M.pt)>.5){M.pt=pt;if(DUR)twPlay();else twPaint(M.to,pt)}
+    else if(Math.abs(pt-M.pt)>.5){
+      /* 키보드가 올라오는 동안 높이 값이 여러 번 바뀐다. 매번 애니메이션을 처음부터 다시 만들면(요소 15개 × 키프레임)
+         그 순간 프레임이 끊겨서, 움직이는 중에는 값이 멈춘 뒤 한 번만 새 목표로 이어 준다 */
+      M.pt=pt;
+      if(!DUR)twPaint(M.to,pt);
+      else if(!M.run)twPlay();
+      else{clearTimeout(M.rt);M.rt=setTimeout(()=>{if(kpOn&&Math.abs(M.traj[M.traj.length-1].py-M.pt)>.5)twPlay()},90)}
+    }
   }else if(kpOn){kpOn=false;twGo(false)}
 }
 setInterval(kpill,250);
@@ -1786,7 +1795,10 @@ document.addEventListener('focusout',e=>{
 },true);
 function pin(){
   if(!vv)return;
-  const off=Math.max(0,vv.offsetTop),kb=Math.max(0,innerHeight-vv.height-off);
+  /* iOS 홈 화면 앱은 글자 키보드(종목 이름 등)를 쓴 뒤 innerHeight가 키보드 만큼 줄어든 채로 남는 경우가 있어,
+     그러면 키보드가 떠 있어도 높이가 0으로 계산됐다. 입력 중이 아닐 때 잰 전체 높이를 기준으로 쓴다 */
+  {const a=document.activeElement,ed=a&&a.matches&&a.matches('input,textarea,w-in');if(!ed||innerHeight>FH)FH=innerHeight}
+  const off=Math.max(0,vv.offsetTop),kb=Math.max(0,Math.max(innerHeight,FH)-vv.height-off);
   {const a=document.activeElement,ed=a&&a.matches&&a.matches('input,textarea,w-in');root.style.setProperty('--kb',(ed?kb:0)+'px')}
   document.body.style.transform=off?'translate3d(0,'+off+'px,0)':'';
   if(scrollY||scrollX)scrollTo(0,0);
