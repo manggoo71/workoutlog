@@ -235,7 +235,6 @@ html.bkp #wk{pointer-events:none}
 .tf .ib2{grid-row:1;width:56px;height:56px;--r:16px}
 /* 음성 켜짐·꺼짐: 시작 버튼 왼쪽, 리셋 버튼과 같은 모양. 아이콘으로만 구분(스피커+소리 / 스피커+빗금) */
 #vt{grid-column:2}
-#vt svg{transition:opacity .25s}#vt.zz svg{opacity:.4}
 #tr{grid-column:4}
 #ts{grid-column:3;background:var(--ac);color:#fff}
 #ts.run{background:var(--ac2);color:var(--ac)}
@@ -1373,7 +1372,7 @@ addEventListener('pageshow',wake);
   },1500)};
   keep();addEventListener('resize',keep);document.addEventListener('visibilitychange',()=>{if(!document.hidden)keep()});
 })();
-const BUILD='20261209a';
+const BUILD='20261209b';
 async function chk(){
   try{
     if(!window.fetch||location.protocol.indexOf('http')!==0)return;
@@ -1554,8 +1553,6 @@ function voTick(){
   const now=tnow(),k=Math.floor(now/30000),back=now<annLast-50;annLast=now;
   const c=VO.ctx,on=!!c&&c.state==='running',vis=!document.hidden;
   if(!on&&T.st&&vis&&c)voKick();
-  /* 음성이 켜져 있는데 아직 소리를 낼 수 없는 상태(앱을 연 뒤 아직 탭 안 함, 오디오 멈춤, 음성 파일 준비 중)면 스피커 아이콘을 흐리게 */
-  const zz=VO.on&&(!on||!VO.buf);if(VT._zz!==zz){VT._zz=zz;VT.classList.toggle('zz',zz)}
   /* 늦게 깨어난 오디오로 방금 지난 안내를 이어서 낸다 */
   if(VO.want&&on){const w=VO.want;VO.want=null;if(Date.now()<w.until)voPlay(w.i,0);else vlog(vsec(w.i)+' 놓침: 오디오가 늦게 깨어남')}
   /* 멈춤·리셋·건너뜀이면 지금 위치에 맞춰 두고 */
