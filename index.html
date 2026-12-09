@@ -11,6 +11,7 @@
 <script>
 /* 홈 화면 앱을 막 열 때 iOS가 처음 몇 프레임 동안 화면 가장자리 안전 영역(홈 바·상태 바) 값을 0으로 주는 탓에
    하단 타이머가 아래·옆으로 붙었다가 제자리로 튀었다. 지난번에 잰 값을 첫 화면 전에 바닥값으로 깔아 둔다. */
+document.documentElement.classList.add('boot');
 try{var q=JSON.parse(localStorage.getItem('wsa')||'null'),d=document.documentElement.style;
   if(!q&&/iP(hone|od)/.test(navigator.userAgent)&&Math.max(screen.width,screen.height)>=812)q={t:0,b:34};
   if(q){d.setProperty('--sat0',q.t+'px');d.setProperty('--sab0',q.b+'px')}}catch(e){}
@@ -210,6 +211,8 @@ w-in.ch{caret-color:transparent}
 w-in:empty::before{content:attr(placeholder);color:var(--mu);opacity:.6;pointer-events:none}
 body{overflow:visible}
 #tw{transition:opacity .22s cubic-bezier(.25,1,.5,1)}
+/* 앱을 막 열 때는 타이머의 색·투명도 전환을 끈다(첫 상태를 잡는 동안 글자색이 바뀌며 깜빡이지 않게) */
+html.boot #tw,html.boot #tw *,html.boot #fb{transition:none!important}
 html.kbo #tw{opacity:0;pointer-events:none}
 #fb{position:absolute;left:0;right:0;bottom:0;height:var(--pb,124px);z-index:3;pointer-events:none;background:linear-gradient(to top,var(--bg) 0%,var(--bg) calc(100% - var(--gp)),color-mix(in srgb,var(--bg) 0%,transparent) 100%);transition:opacity .22s cubic-bezier(.25,1,.5,1)}
 html.kbo #fb{opacity:0}
@@ -255,7 +258,7 @@ html.bkp #wk{pointer-events:none}
 </header>
 <main id="pg"></main>
 <div id="fb"></div>
-<div id="tw"><i class="tsh tsc"></i><i class="tsh tsp"></i><i class="tbg"></i><i class="tbp tbh"></i><i class="tbp tbv"></i><i class="tbp tbc"></i><i class="tbp tbc"></i><i class="tbp tbc"></i><i class="tbp tbc"></i><footer class="tf"><div class="tl"><span id="tm">00:00</span><div class="tlb"><button id="wk"><span id="wkt">운동 시작</span><i class="spn"></i></button></div></div><button class="ib2" id="vt" aria-label="음성 안내"></button><button class="ib2" id="ts" aria-label="시작"></button><button class="ib2" id="tr" aria-label="리셋"></button></footer></div>
+<div id="tw"><i class="tsh tsc"></i><i class="tsh tsp"></i><i class="tbg"></i><i class="tbp tbh"></i><i class="tbp tbv"></i><i class="tbp tbc"></i><i class="tbp tbc"></i><i class="tbp tbc"></i><i class="tbp tbc"></i><footer class="tf"><div class="tl"><span id="tm" class="z">00:00</span><div class="tlb"><button id="wk"><span id="wkt">운동 시작</span><i class="spn"></i></button></div></div><button class="ib2" id="vt" aria-label="음성 안내"></button><button class="ib2" id="ts" aria-label="시작"></button><button class="ib2" id="tr" aria-label="리셋"></button></footer></div>
 <div id="dg"><div class="sh"><p id="dm"></p><div id="dx"></div><textarea id="dt"></textarea><div class="db"><button id="dd"></button><button id="dc">취소</button><button id="dk">확인</button></div></div></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -1339,6 +1342,7 @@ clInit();
 
 
 build();armRule(1);mark();markPl();
+setTimeout(()=>root.classList.remove('boot'),700);
 requestAnimationFrame(()=>pg.scrollTo({left:cur*pg.clientWidth}));
 /* 화면 자동 꺼짐 방지: 앱이 보이는 동안 화면을 켜 둔다(Screen Wake Lock, 홈 화면 앱은 iOS 18.4 이상).
    iOS는 '손가락을 뗀 순간(touchend·click)'처럼 사용자 동작 안에서만 요청을 허락한다(누르는 순간 touchstart는 안 됨).
@@ -1369,7 +1373,7 @@ addEventListener('pageshow',wake);
   },1500)};
   keep();addEventListener('resize',keep);document.addEventListener('visibilitychange',()=>{if(!document.hidden)keep()});
 })();
-const BUILD='20261208e';
+const BUILD='20261209a';
 async function chk(){
   try{
     if(!window.fetch||location.protocol.indexOf('http')!==0)return;
@@ -1857,9 +1861,12 @@ function pin(){
   if(!vv)return;
   /* iOS 홈 화면 앱은 글자 키보드(종목 이름 등)를 쓴 뒤 innerHeight가 키보드 만큼 줄어든 채로 남는 경우가 있어,
      그러면 키보드가 떠 있어도 높이가 0으로 계산됐다. 입력 중이 아닐 때 잰 전체 높이를 기준으로 쓴다 */
-  {const a=document.activeElement,ed=a&&a.matches&&a.matches('input,textarea,w-in');if(!ed||innerHeight>FH)FH=innerHeight}
-  const off=Math.max(0,vv.offsetTop),kb=Math.max(0,Math.max(innerHeight,FH)-vv.height-off);
-  {const a=document.activeElement,ed=a&&a.matches&&a.matches('input,textarea,w-in');root.style.setProperty('--kb',(ed?kb:0)+'px')}
+  const a0=document.activeElement,ed=!!(a0&&a0.matches&&a0.matches('input,textarea,w-in'));
+  if(!ed||innerHeight>FH)FH=innerHeight;
+  /* 앱을 막 열 때 iOS가 잠깐 화면 위치(offsetTop)를 0이 아닌 값으로 주면 화면 전체를 그만큼 내렸다가 되돌려
+     하단 타이머가 아래에서 위로 튀었다. 화면을 옮기는 건 키보드 때문이므로, 입력 중일 때만 반영한다 */
+  const off=ed?Math.max(0,vv.offsetTop):0,kb=Math.max(0,Math.max(innerHeight,FH)-vv.height-off);
+  root.style.setProperty('--kb',(ed?kb:0)+'px');
   document.body.style.transform=off?'translate3d(0,'+off+'px,0)':'';
   if(scrollY||scrollX)scrollTo(0,0);
   const was=kbNow;kbNow=kb;
